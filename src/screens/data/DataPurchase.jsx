@@ -176,7 +176,7 @@ const DataPurchase = () => {
             if (selectedPaymentMethod === 'wallet') {
                 const payment = paymentData.data;
                 window.dispatchEvent(new CustomEvent('wallet-balance-updated', { detail: { balance: payment.wallet_balance } }));
-                showToast(paymentData.message, payment.order_status === 'FAILED' ? 'warning' : 'success');
+                showToast(paymentData.message, ['FAILED', 'REFUNDED'].includes(payment.order_status) ? 'warning' : 'success');
                 navigate('/orders');
             } else if (paymentData.data.authorization_url) {
                 window.location.href = paymentData.data.authorization_url;

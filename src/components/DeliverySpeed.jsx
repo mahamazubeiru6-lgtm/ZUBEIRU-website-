@@ -134,9 +134,11 @@ export default function DeliverySpeed({ network, networkLabel }) {
     };
   }, [authFetch]);
 
-  const networks = snapshot?.data || [];
+  const networks = (snapshot?.data || []).filter((entry) =>
+    Number.isFinite(entry.average_seconds) && entry.average_seconds >= 0 && entry.average_seconds <= 3 * 3600
+  );
   const selected = network
-    ? networks.find((entry) => entry.network === network.toLowerCase())
+    ? networks.find((entry) => entry.network === network.trim().toLowerCase().replace(/[ -]/g, "_"))
     : networks.find((entry) => entry.network === chosenNetwork)
       || networks.find((entry) => entry.latest_delivery)
       || networks[0];

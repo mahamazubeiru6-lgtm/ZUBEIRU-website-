@@ -10,7 +10,7 @@ Copy-Item .env.example .env
 npm start
 ```
 
-The Django backend defaults to `http://localhost:8000`. Change `REACT_APP_API_BASE_URL` for deployment. Set `REACT_APP_STOREFRONT_DOMAIN` to the shared domain used for agent and sub-agent storefronts.
+The DataSite backend defaults to `http://localhost:8000`. For deployment, set `REACT_APP_API_BASE_URL` to the DataSite API, `REACT_APP_MAIN_SITE_URL` to the DataSite frontend, and `REACT_APP_STOREFRONT_DOMAIN` to the DataSite seller-store domain. The tracker reads only this API. If the provider cannot be reached, it shows the last saved DataSite delivery status separately from the customer payment status.
 
 ## Validation
 

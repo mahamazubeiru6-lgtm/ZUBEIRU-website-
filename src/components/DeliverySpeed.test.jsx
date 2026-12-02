@@ -62,10 +62,18 @@ test("shows the average, trend, and both latest delivery timestamps per network"
   expect(screen.getAllByText("1h 15m")).toHaveLength(2);
   expect(screen.getByText("Average for 1 recent delivery")).toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole("button", { name: "AirtelTigo" }));
-  expect(screen.getByText("No confirmed deliveries yet")).toBeInTheDocument();
-  expect(screen.queryByText("Latest delivered order")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "AirtelTigo" })).not.toBeInTheDocument();
   expect(mockAuthFetch).toHaveBeenCalledTimes(1);
+});
+
+test("hides networks over three hours but shows exactly three hours", async () => {
+  mockAuthFetch.mockResolvedValue(responseFor([
+    { ...mtn, average_seconds: 10800 },
+    { ...telecel, average_seconds: 10801 },
+  ]));
+  render(<DeliverySpeed />);
+  expect(await screen.findByText("3h")).toBeInTheDocument();
+  expect(screen.queryByText("Telecel")).not.toBeInTheDocument();
 });
 
 test("checkout stays on the package network even if another network has delivery history", async () => {

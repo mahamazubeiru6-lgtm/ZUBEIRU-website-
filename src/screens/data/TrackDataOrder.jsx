@@ -32,9 +32,12 @@ const statusMeta = (status) => {
   const values = {
     PENDING: { color: "#D97706", icon: Clock3 },
     PROCESSING: { color: "#2563EB", icon: RotateCw },
+    WAITING: { color: "#D97706", icon: Clock3 },
+    UNVERIFIED: { color: "#B45309", icon: AlertCircle },
     DELIVERED: { color: "#7C3AED", icon: Truck },
     COMPLETED: { color: "#059669", icon: CheckCircle2 },
     FAILED: { color: "#DC2626", icon: AlertCircle },
+    REFUNDED: { color: "#64748B", icon: RotateCw },
   };
   return values[status] || { color: "#64748B", icon: PackageCheck };
 };
@@ -77,7 +80,7 @@ const TrackDataOrder = () => {
       const data = await response.json();
       if (!response.ok || data.status !== "success") {
         setError(
-          data.message || "We could not find a recent order for this number."
+          data.message || "We could not find an order for this number on this store."
         );
         return;
       }
@@ -90,10 +93,7 @@ const TrackDataOrder = () => {
     }
   };
 
-  const order = result?.data;
-  const tracking = result?.tracking;
-  const currentStatus = statusMeta(order?.status);
-  const StatusIcon = currentStatus.icon;
+  const orders = result?.orders || (result?.data ? [result] : []);
 
   return (
     <main style={styles.page(colors)}>
@@ -102,11 +102,10 @@ const TrackDataOrder = () => {
           <Search size={24} />
         </span>
         <div>
-          <span style={styles.eyebrow(colors)}>Recent data order</span>
+          <span style={styles.eyebrow(colors)}>Data order tracking</span>
           <h1 style={styles.title(colors)}>Track your order</h1>
           <p style={styles.subtitle(colors)}>
-            Enter the recipient number used for a data order placed on this
-            store within the last 5 hours.
+            Enter the recipient number to see its five newest orders on this store.
           </p>
         </div>
       </section>
@@ -148,8 +147,7 @@ const TrackDataOrder = () => {
             </button>
           </div>
           <p id="tracking-help" style={styles.help(colors)}>
-            For privacy, only the newest matching order is shown and results
-            are limited to this storefront.
+            Results are limited to this storefront. Recipient numbers are masked for privacy.
           </p>
         </form>
 
@@ -161,50 +159,12 @@ const TrackDataOrder = () => {
             </div>
           )}
 
-          {order && (
-            <div style={styles.result(colors)}>
-              <div style={styles.resultHeader}>
-                <span style={styles.statusIcon(currentStatus.color)}>
-                  <StatusIcon size={22} />
-                </span>
-                <div style={{ minWidth: 0 }}>
-                  <span style={styles.resultLabel(colors)}>Current status</span>
-                  <h2 style={{ ...styles.resultStatus, color: currentStatus.color }}>
-                    {order.status_display || order.status}
-                  </h2>
-                </div>
-                <span style={styles.sourceBadge(colors)}>
-                  {tracking?.source === "provider" ? "Live update" : "Saved status"}
-                </span>
-              </div>
+          {orders.map((entry) => (
+            <OrderResult key={entry.data.reference} entry={entry} colors={colors} />
+          ))}
 
-              <p style={styles.resultMessage(colors)}>{result.message}</p>
-
-              {tracking?.live_refresh_failed && (
-                <div style={styles.warning(colors)}>
-                  <AlertCircle size={16} />
-                  The provider could not be reached, so this is the latest
-                  status saved by Azoemart.
-                </div>
-              )}
-
-              <div style={styles.detailsGrid}>
-                <Detail label="Order reference" value={`#${order.reference}`} colors={colors} />
-                <Detail label="Recipient" value={order.recipient_phone} colors={colors} />
-                <Detail
-                  label="Package"
-                  value={`${order.network} ${Number(order.package_size_gb)}GB`}
-                  colors={colors}
-                />
-                <Detail
-                  label="Payment"
-                  value={order.payment_status_display || order.payment_status}
-                  colors={colors}
-                />
-                <Detail label="Ordered" value={formatDateTime(order.created_at)} colors={colors} />
-                <Detail label="Last updated" value={formatDateTime(order.updated_at)} colors={colors} />
-              </div>
-
+          {orders.length > 0 && (
+            <div>
               <div style={styles.resultActions}>
                 <button
                   type="button"
@@ -241,6 +201,41 @@ const TrackDataOrder = () => {
 
       <style>{`@keyframes track-spin { to { transform: rotate(360deg); } }`}</style>
     </main>
+  );
+};
+
+const OrderResult = ({ entry: { data: order, tracking, message }, colors }) => {
+  const { color, icon: StatusIcon } = statusMeta(order.status);
+  return (
+    <article style={styles.result(colors)}>
+      <div style={styles.resultHeader}>
+        <span style={styles.statusIcon(color)}><StatusIcon size={22} /></span>
+        <div style={{ minWidth: 0 }}>
+          <span style={styles.resultLabel(colors)}>Delivery status</span>
+          <h2 style={{ ...styles.resultStatus, color }}>
+            {order.status_display || (order.status === "COMPLETED" ? "Delivered" : order.status)}
+          </h2>
+        </div>
+        <span style={styles.sourceBadge(colors)}>
+          {tracking?.source === "provider" ? "Live update" : "Saved status"}
+        </span>
+      </div>
+      {tracking?.live_refresh_failed ? (
+        <div style={styles.warning(colors)}>
+          <AlertCircle size={16} />
+          Live delivery status is unavailable. Showing the last status saved by this store.
+        </div>
+      ) : <p style={styles.resultMessage(colors)}>{message}</p>}
+      <div style={styles.detailsGrid}>
+        <Detail label="Order reference" value={`#${order.reference}`} colors={colors} />
+        <Detail label="Recipient" value={order.recipient_phone} colors={colors} />
+        <Detail label="Package" value={`${order.network} ${Number(order.package_size_gb)}GB`} colors={colors} />
+        <Detail label="Payment status" value={order.payment_status_display || order.payment_status} colors={colors} />
+        <Detail label="Ordered" value={formatDateTime(order.created_at)} colors={colors} />
+        <Detail label="Last updated" value={formatDateTime(order.updated_at)} colors={colors} />
+        {order.delivered_at && <Detail label="Delivered at" value={formatDateTime(order.delivered_at)} colors={colors} />}
+      </div>
+    </article>
   );
 };
 

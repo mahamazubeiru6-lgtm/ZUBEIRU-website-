@@ -43,9 +43,12 @@ import {
 const STATUS_COLORS = {
   PENDING: "#F59E0B",
   PROCESSING: "#3B82F6",
+  WAITING: "#D97706",
+  UNVERIFIED: "#B45309",
   DELIVERED: "#8B5CF6",
   COMPLETED: "#10B981",
   FAILED: "#EF4444",
+  REFUNDED: "#64748B",
 };
 
 const NETWORK_COLORS = {
@@ -60,9 +63,12 @@ const STATUS_OPTIONS = [
   "ALL",
   "PENDING",
   "PROCESSING",
+  "WAITING",
+  "UNVERIFIED",
   "DELIVERED",
   "COMPLETED",
   "FAILED",
+  "REFUNDED",
 ];
 
 const NETWORK_OPTIONS = ["ALL", "MTN", "Telecel", "AirtelTigo"];
@@ -74,9 +80,12 @@ const EAGER_FETCH_PAGE_CAP = 5; // scan at most 1,000 filtered records
 const STATUS_WORDS = {
   pending: "PENDING",
   processing: "PROCESSING",
+  waiting: "WAITING",
+  unverified: "UNVERIFIED",
   delivered: "DELIVERED",
   completed: "COMPLETED",
   failed: "FAILED",
+  refunded: "REFUNDED",
 };
 
 const NETWORK_WORDS = {
@@ -102,9 +111,12 @@ const StatusIcon = ({ status, size = 14 }) => {
   const map = {
     PENDING: Clock,
     PROCESSING: RefreshCw,
+    WAITING: Clock,
+    UNVERIFIED: AlertCircle,
     DELIVERED: Truck,
     COMPLETED: CheckCircle,
     FAILED: AlertCircle,
+    REFUNDED: RefreshCw,
   };
   const Icon = map[status];
   return Icon ? <Icon size={size} /> : null;
@@ -569,7 +581,7 @@ const OrdersList = () => {
     async (orderId) => {
       setTrackingOrderId(orderId);
       try {
-        const res = await authFetch(`/data/orders/${orderId}/track/`);
+        const res = await authFetch(`/data/orders/${orderId}/track/`, { cache: "no-store" });
         const data = await res.json();
         if (res.ok && data.status === "success") {
           const existing = orders.find((o) => o.id === orderId);
@@ -585,6 +597,10 @@ const OrdersList = () => {
                 ? {
                     ...o,
                     status: newStatus,
+                    status_display: data.data?.status_display,
+                    payment_status: data.data?.payment_status ?? o.payment_status,
+                    payment_status_display: data.data?.payment_status_display,
+                    refunded_at: data.data?.refunded_at,
                     provider_status: data.data?.provider_status,
                     provider_reference: data.data?.provider_reference,
                     delivery_details: data.data?.delivery_details,
@@ -599,12 +615,16 @@ const OrdersList = () => {
               ? {
                   ...prev,
                   data: prev.data.map((o) =>
-                    o.id === orderId ? { ...o, status: newStatus } : o
+                    o.id === orderId ? { ...o, status: newStatus, status_display: data.data?.status_display } : o
                   ),
                 }
               : prev
           );
-          showToast(`Order status: ${getStatusLabel(newStatus)}`, "success");
+          if (data.tracking?.live_refresh_failed) {
+            showToast("Live delivery status is unavailable. Showing this store's saved status.", "warning");
+          } else {
+            showToast(`Delivery status: ${data.data?.status_display || getStatusLabel(newStatus)}`, "success");
+          }
           setTimeout(() => {
             setTrackedStatuses((prev) => {
               const next = { ...prev };
@@ -1300,7 +1320,7 @@ const DesktopTable = ({
                       }}
                     >
                       <StatusIcon status={displayStatus} size={12} />
-                      {getStatusLabel(displayStatus)}
+                      {order.status_display || getStatusLabel(displayStatus)}
                     </span>
                   ) : (
                     <button
@@ -1443,7 +1463,7 @@ const MobileCard = ({
               <RotateCw size={11} />
             )}
             <span style={{ fontSize: 10 }}>
-              {getStatusLabel(displayStatus)}
+              {order.status_display || getStatusLabel(displayStatus)}
             </span>
           </button>
         </div>
@@ -1751,7 +1771,7 @@ const OrderDetailModal = ({
             }}
           >
             <StatusIcon status={order.status} size={13} />
-            {getStatusLabel(order.status)}
+            {order.status_display || getStatusLabel(order.status)}
           </span>
         </div>
         <div style={styles.modalGrid}>
@@ -1789,6 +1809,11 @@ const OrderDetailModal = ({
             value={`₵${order.customer_price || "0.00"}`}
             tone={colors.btnBg}
             large
+          />
+          <ModalField
+            colors={colors}
+            label="Payment status"
+            value={order.payment_status_display || (order.payment_status === "COMPLETED" ? "Paid" : getStatusLabel(order.payment_status))}
           />
         </div>
         {(isAdmin || isAgent) && (
